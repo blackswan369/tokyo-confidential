@@ -35,12 +35,33 @@ type MicroCMSCompanionList = {
   contents: MicroCMSCompanion[];
 };
 
+// Chromium cannot decode HEIC and the Vercel image optimizer passes it through
+// unconverted, so ask the microCMS image API for JPEG output instead.
+function toBrowserSafeImageUrl(url: string): string {
+  try {
+    const parsed = new URL(url);
+
+    if (
+      parsed.hostname !== "images.microcms-assets.io" ||
+      !/\.heic$/i.test(parsed.pathname) ||
+      parsed.searchParams.has("fm")
+    ) {
+      return url;
+    }
+
+    parsed.searchParams.set("fm", "jpg");
+    return parsed.toString();
+  } catch {
+    return url;
+  }
+}
+
 function mapCompanion(companion: MicroCMSCompanion): Companion {
   return {
     id: companion.id,
     name: companion.name,
     age: companion.age,
-    image: companion.image.url,
+    image: toBrowserSafeImageUrl(companion.image.url),
     available: companion.is_available,
     area: companion.location,
     ...(typeof companion.homepage_order === "number" &&
@@ -67,7 +88,8 @@ function extractGalleryUrls(gallery: MicroCMSCompanion["gallery"]): string[] {
 
       return null;
     })
-    .filter((url): url is string => Boolean(url));
+    .filter((url): url is string => Boolean(url))
+    .map(toBrowserSafeImageUrl);
 }
 
 function extractHttpsUrl(file: { url: string } | undefined): string | undefined {
@@ -85,7 +107,8 @@ function extractHttpsUrl(file: { url: string } | undefined): string | undefined 
 function mapCompanionProfile(companion: MicroCMSCompanion): CompanionProfile {
   const galleryImages = extractGalleryUrls(companion.gallery);
   const profileVideo = extractHttpsUrl(companion.profile_video);
-  const videoThumbnail = extractHttpsUrl(companion.video_thumbnail);
+  const thumbnailUrl = extractHttpsUrl(companion.video_thumbnail);
+  const videoThumbnail = thumbnailUrl ? toBrowserSafeImageUrl(thumbnailUrl) : undefined;
 
   return {
     ...mapCompanion(companion),
