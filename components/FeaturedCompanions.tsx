@@ -10,7 +10,7 @@ type FeaturedCompanionsProps = {
   lang: Locale;
 };
 
-const HOMEPAGE_COMPANION_COUNT = 24;
+const HOMEPAGE_COMPANION_COUNT = 28;
 
 function hasFiniteHomepageOrder(
   companion: Companion,
